@@ -575,12 +575,12 @@
     <label>チーム名（テーブル名）</label>
     <div class="nameGrid" id="nameGrid"></div>
     <label>難問（3枚）にする問題番号</label>
-    <input type="text" id="hardInput" placeholder="例：5,9,15,18">
+    <input type="text" id="hardInput" placeholder="例：6,11">
     <label>1枚問題にする問題番号</label>
     <input type="text" id="easyInput" placeholder="例：1,2">
     <label>カード抽選にする問題番号</label>
     <input type="text" id="drawInput" placeholder="例：4,8">
-    <div class="note">アタックチャンスは12問目で固定です。</div>
+    <div class="note">アタックチャンスは10問目で固定です。</div>
     <label>パネル裏の写真</label>
     <input type="file" id="photoInput" accept="image/*">
     <div class="note">中央を正方形に切り抜いて使います。顔が中央に来る写真を選んでください。</div>
@@ -602,14 +602,14 @@
     { name: '青', bg: '#1E5FD6' },
     { name: '緑', bg: '#2E9E44' },
     { name: '黄', bg: '#E8B400' },
-    { name: 'オレンジ', bg: '#F57C00' },
+    { name: 'ピンク', bg: '#EC4FA0' },
     { name: '紫', bg: '#8E44AD' },
   ];
   const N = 5; // 盤面の一辺
   const SIZE = N * N;
   const CENTER = [12]; // 中央の13番
-  const ATTACK_Q = 12;
-  const MAX_Q = 20;
+  const ATTACK_Q = 10;
+  const MAX_Q = 12;
   const MAIN_MS = 20 * 60 * 1000;
   const PICK_MS = 10 * 1000;
   const REVEAL_STEP_MS = 110;
@@ -623,14 +623,14 @@
   // ---- 状態 ----
   function initialState() {
     return {
-      v: 1,
+      v: 2, // 2: 12問制（アタックチャンス10問目・難問6/11問目）
       subtitle: '',
       heisei: true, // 平成モード
       slide: 0,
       teams: COLORS.map((c, i) => ({ name: `チーム${i + 1}` })),
       board: Array(SIZE).fill(-1),
       q: 1,
-      hardSet: [5, 9, 15, 18],
+      hardSet: [6, 11],
       easySet: [],
       drawSet: [4, 8],
       drawDeck: [],  // カード抽選：伏せた6枚それぞれの中身（チーム番号）。最初にめくるときに混ぜる
@@ -651,10 +651,21 @@
     };
   }
 
+  let migrated = false;
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(KEY));
-      if (s && s.v === 1 && Array.isArray(s.board) && s.board.length === SIZE) return { ...initialState(), ...s };
+      if (!s || !Array.isArray(s.board) || s.board.length !== SIZE) return null;
+      if (s.v === 1) {
+        // 20問制で保存されたデータ：難問を12問制の配置に直し、範囲外の問題番号を外す
+        const inRange = arr => (arr || []).filter(n => n <= MAX_Q && n !== ATTACK_Q);
+        s.hardSet = initialState().hardSet;
+        s.easySet = inRange(s.easySet);
+        s.drawSet = inRange(s.drawSet);
+        s.v = 2;
+        migrated = true;
+      }
+      if (s.v === 2) return { ...initialState(), ...s };
     } catch (e) {}
     return null;
   }
@@ -674,12 +685,14 @@
   let photoUrl = loadPhoto();
   // 1手戻す履歴も保存し、ページを開き直しても戻せるようにする
   let undoStack = (() => {
+    if (migrated) return []; // 20問制のころの履歴には戻さない
     try { const u = JSON.parse(localStorage.getItem(UNDO_KEY)); return Array.isArray(u) ? u : []; }
     catch (e) { return []; }
   })();
   function saveUndo() {
     try { localStorage.setItem(UNDO_KEY, JSON.stringify(undoStack)); } catch (e) {}
   }
+  if (migrated) { save(); saveUndo(); }
 
   function commit(fn) {
     undoStack.push(JSON.stringify(state));
@@ -784,13 +797,13 @@
     state.removing = null;
     state.pick = null;
     if (state.rescue) {
-      // 救済問題は20問に数えない。休みの状態もそのまま
+      // 救済問題は問題数に数えない。休みの状態もそのまま
       state.rescue = false;
       state.wrong = [];
       state.phase = 'answer';
       return;
     }
-    if (state.q >= MAX_Q) return endGame('20問が終わりました');
+    if (state.q >= MAX_Q) return endGame(`${MAX_Q}問が終わりました`);
     if (mainLeft() <= 0) return endGame('本編20分が経過しました');
     state.resting = state.wrong.slice();
     state.wrong = [];
@@ -1196,9 +1209,9 @@
       points(['伏せた', hl('6枚のカード'), 'から、新郎新婦が2枚選びます'],
         ['当たったチームは', hl('1枚ずつ'), 'パネルを置ける'],
         ['お休み中のチームにも', hl('チャンスあり'), '！'])],
-    () => [h('div', { class: 'slideTitle' }, '12問目は ', h('em', {}, 'アタックチャンス')),
+    () => [h('div', { class: 'slideTitle' }, `${ATTACK_Q}問目は `, h('em', {}, 'アタックチャンス')),
       points(['正解すると', hl('3枚'), '置いて、さらに', hl('他チームのパネルを1枚消せる')],
-        '20問・20分・全マスが埋まる、のどれかで終了',
+        `${MAX_Q}問・20分・全マスが埋まる、のどれかで終了`,
         ['パネルの裏には……', hl('お楽しみに！')])],
   ];
 
