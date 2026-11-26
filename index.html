@@ -90,12 +90,10 @@
   .cell.owned .big { color: #fff; font-size: 10cqh; text-shadow: 0 .25vh .8vh rgba(0,0,0,.5); }
   .cell.legal { background: var(--legal); box-shadow: inset 0 0 0 1.1cqh var(--accent); animation: pulse .8s ease-in-out infinite alternate; }
   .cell.legal .big { color: #7a5a00; }
-  .cell.target { box-shadow: inset 0 0 0 .7cqh #fff; animation: pulse .8s ease-in-out infinite alternate; }
-  body.operator .cell.legal, body.operator .cell.target { cursor: pointer; }
+  body.operator .cell.legal { cursor: pointer; }
   .cell.just::after { content: ""; position: absolute; inset: -.35vh; border: .5vh solid #fff; border-radius: 1.1vh; pointer-events: none; }
   .cell.flip { animation: flip .5s ease-in-out; }
   .cell.pop { animation: pop .38s ease-out; }
-  .cell.gone { opacity: 0; transform: scale(.8); }
   @keyframes pulse { from { filter: brightness(1); } to { filter: brightness(1.12); } }
   @keyframes flip { 0% { transform: scaleX(1); } 50% { transform: scaleX(0); } 100% { transform: scaleX(1); } }
   @keyframes pop { 0% { transform: scale(.3); } 70% { transform: scale(1.1); } 100% { transform: scale(1); } }
@@ -122,7 +120,6 @@
   .dcard.flip { animation: cardFlip .6s ease-out; }
   @keyframes cardFlip { 0% { transform: rotateY(90deg) scale(.9); } 60% { transform: rotateY(0) scale(1.06); } 100% { transform: rotateY(0) scale(1); } }
   #drawStage .drawNote { font-size: 3.6cqh; font-weight: 700; color: var(--accent); }
-  #noPhoto { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; font-size: 3vh; color: var(--muted); }
 
   #teams { width: 26vw; display: flex; flex-direction: column; gap: 1vh; min-height: 0; }
   .team {
@@ -267,7 +264,6 @@
   dialog input[type=text] { width: 100%; padding: 7px 9px; border-radius: 6px; border: 1px solid #3a4680; background: #0f1530; color: var(--ink); font: inherit; }
   .nameGrid { display: grid; grid-template-columns: 28px 1fr; gap: 6px 8px; align-items: center; }
   .nameGrid span { width: 24px; height: 24px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-weight: 900; }
-  #photoPreview { width: 120px; height: 120px; object-fit: cover; border-radius: 8px; display: none; margin-top: 8px; }
   .dlgBtns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
   .note { color: var(--muted); font-size: 12px; margin-top: 4px; }
 
@@ -414,7 +410,6 @@
   body.heisei .cell.legal { background: linear-gradient(180deg, #fffde0, var(--legal)); box-shadow: inset 0 0 0 1.1cqh #ff3ca0; }
   body.heisei .cell.legal .big { color: #e6007a; }
   body.heisei .cell.legal::before { content: "ココ!"; position: absolute; top: .6cqh; right: 1cqh; font-size: 2.4cqh; color: #e6007a; animation: blink .5s steps(2) infinite; }
-  body.heisei.revealing #board { animation: heiseiRainbow 2s linear infinite; }
 
   /* 得点欄：Windows 98 のウィンドウ */
   body.heisei .team {
@@ -570,7 +565,6 @@
 <main>
   <div id="boardWrap">
     <div id="board"></div>
-    <div id="noPhoto">写真が設定されていません</div>
     <div id="drawCall">このあと カード抽選！<small>新郎新婦がカードを1枚選びます</small></div>
     <div id="drawStage"><div class="drawTitle">カード抽選</div><div class="drawCards"></div><div class="drawNote"></div></div>
   </div>
@@ -599,10 +593,6 @@
     <label>このあとにカード抽選を入れる問題番号</label>
     <input type="text" id="drawInput" placeholder="例：4,8">
     <div class="note">正解で置けるのは2枚。最終問題（10問目）のアタックチャンスだけ3枚です。</div>
-    <label>パネル裏の写真</label>
-    <input type="file" id="photoInput" accept="image/*">
-    <div class="note">中央を正方形に切り抜いて使います。顔が中央に来る写真を選んでください。</div>
-    <img id="photoPreview" alt="">
     <div class="dlgBtns">
       <button value="save" class="primary" id="saveSettings">保存して閉じる</button>
       <button type="button" id="openScreen">観客用画面を開く</button>
@@ -630,7 +620,6 @@
   const MAX_Q = 10;
   const MAIN_MS = 20 * 60 * 1000;
   const PICK_MS = 10 * 1000;
-  const REVEAL_STEP_MS = 110;
   const KEY = 'a25-state';
   const PHOTO_KEY = 'a25-photo';
   const UNDO_KEY = 'a25-undo';
@@ -656,13 +645,11 @@
       rescueDone: false,
       resting: [],
       wrong: [],
-      phase: 'title', // title | rules | answer | drawIntro | draw | place | remove | ended | reveal | results
+      phase: 'title', // title | rules | answer | drawIntro | draw | place | ended | results
       placing: null,   // { team, left, total, attack }
-      removing: null,  // { team }
       pick: null,      // { deadline, pausedLeft }
       main: { running: false, left: MAIN_MS, at: null },
       last: null,      // { cell, flips }
-      revealAt: null,
       endReason: null,
     };
   }
@@ -679,15 +666,17 @@
         s.v = 3;
         migrated = true;
       }
-      if (s.v === 3) return { ...initialState(), ...s };
+      if (s.v === 3) {
+        // 他チームのパネルを消す特典はなくした。その途中で保存されていたら、最終問題が終わったものとして扱う
+        if (s.phase === 'reveal') s.phase = 'ended'; // 写真公開はなくした
+        if (s.phase === 'remove') { s.phase = 'ended'; s.endReason = `${MAX_Q}問が終わりました`; s.pick = null; }
+        return { ...initialState(), ...s };
+      }
     } catch (e) {}
     return null;
   }
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
-  }
-  function loadPhoto() {
-    try { return localStorage.getItem(PHOTO_KEY); } catch (e) { return null; }
   }
 
   let state = load() || initialState();
@@ -696,7 +685,7 @@
     const left = state.pick.deadline - Date.now();
     state.pick = { deadline: null, pausedLeft: left > 1000 ? left : PICK_MS };
   }
-  let photoUrl = loadPhoto();
+  try { localStorage.removeItem(PHOTO_KEY); } catch (e) {} // パネル裏の写真公開はなくした。前に保存した写真は消して容量を空ける
   // 1手戻す履歴も保存し、ページを開き直しても戻せるようにする
   let undoStack = (() => {
     if (migrated) return []; // 20問制のころの履歴には戻さない
@@ -782,7 +771,7 @@
     state.board.forEach(v => { if (v !== -1) c[v]++; });
     return c;
   };
-  const isOver = () => state.phase === 'ended' || state.phase === 'reveal' || state.phase === 'results';
+  const isOver = () => state.phase === 'ended' || state.phase === 'results';
   const emptyCount = () => state.board.filter(v => v === -1).length;
   const isAttack = () => !state.rescue && state.q === ATTACK_Q;
   // カード抽選は問題ではなく、drawSet の問題が終わったあとに入る（抽選中と、抽選で当たったチームの配置中）
@@ -798,7 +787,6 @@
     state.main = { running: false, left: mainLeft(), at: null };
     state.phase = 'ended';
     state.placing = null;
-    state.removing = null;
     state.pick = null;
     state.endReason = reason;
   }
@@ -808,7 +796,6 @@
     state.drawFlips = [];
     state.drawPicks = [];
     state.placing = null;
-    state.removing = null;
     state.pick = null;
     if (state.rescue) {
       // 救済問題は問題数に数えない。休みの状態もそのまま
@@ -830,7 +817,6 @@
     // 抽選する問題が終わったら、次の問題の前にカード抽選を入れる（最終問題のあとや本編20分経過後は入れない）
     if (!state.rescue && state.drawSet.includes(state.q) && state.q < MAX_Q && mainLeft() > 0) {
       state.placing = null;
-      state.removing = null;
       state.pick = null;
       state.drawDeck = [];
       state.drawFlips = [];
@@ -924,25 +910,10 @@
         state.pick = freshPick();
         return;
       }
-      const attack = state.placing.attack;
       const draw = state.placing.draw;
       state.placing = null;
       state.pick = null;
       if (draw) return finishDraw();
-      if (attack && state.board.some(v => v !== -1 && v !== t)) {
-        state.phase = 'remove';
-        state.removing = { team: t };
-        state.pick = freshPick();
-        return;
-      }
-      finishQuestion();
-    });
-  }
-
-  function removePanel(cell) {
-    commit(() => {
-      state.board[cell] = -1;
-      state.last = { cell, flips: [] };
       finishQuestion();
     });
   }
@@ -1023,7 +994,6 @@
 
   function renderBoard() {
     const legal = state.phase === 'place' ? new Set(legalInfo(state.board, state.placing.team).cells) : null;
-    const rt = state.phase === 'remove' ? state.removing.team : null;
     for (let i = 0; i < SIZE; i++) {
       const el = cells[i], v = state.board[i], prev = shown[i];
       if (prev === undefined) {
@@ -1043,13 +1013,8 @@
       }
       shown[i] = v;
       el.classList.toggle('legal', !!legal && legal.has(i));
-      el.classList.toggle('target', rt !== null && v !== -1 && v !== rt);
-      el.classList.toggle('just', !!state.last && state.last.cell === i && v !== -1 && state.phase !== 'reveal');
+      el.classList.toggle('just', !!state.last && state.last.cell === i && v !== -1);
     }
-    const revealing = state.phase === 'reveal';
-    boardEl.style.backgroundImage = revealing && photoUrl ? `url("${photoUrl}")` : '';
-    $('noPhoto').style.display = revealing && !photoUrl ? 'flex' : 'none';
-    if (!revealing) cells.forEach(el => el.classList.remove('gone'));
   }
 
   function ranks() {
@@ -1079,9 +1044,6 @@
       info.append(`${state.teams[t].name}（${COLORS[t].name}）あと${state.placing.left}枚`,
         h('span', { id: 'pickSec' }),
         h('span', { class: 'rule' }, RULE_TEXT[legalInfo(state.board, t).kind]));
-    } else if (state.phase === 'remove') {
-      const t = state.removing.team;
-      info.append(`${state.teams[t].name}：他チームのパネルを1枚戻せます`, h('span', { id: 'pickSec' }));
     } else if (ended) {
       const r = ranks();
       const top = r.filter(x => x === 1).length;
@@ -1103,10 +1065,9 @@
         if (isDraw() && state.drawPicks.includes(t)) tags.push('カード当たり');
         if (state.wrong.includes(t)) tags.push('誤答');
         if (state.placing && state.placing.team === t) tags.push('配置中');
-        if (state.removing && state.removing.team === t) tags.push('特典');
       }
       const cls = ['team'];
-      if ((state.placing && state.placing.team === t) || (state.removing && state.removing.team === t)) cls.push('active');
+      if (state.placing && state.placing.team === t) cls.push('active');
       if (!ended && !state.rescue && !isAttack() && !isDraw() && state.resting.includes(t)) cls.push('resting');
       if (ended && r[t] === 1) cls.push('winner');
       wrap.append(h('div', { class: cls.join(' ') },
@@ -1181,23 +1142,12 @@
       } else if (firstDraw) {
         gb.append(h('button', { class: 'ng', onclick: cancelCorrect }, '抽選に戻る'));
       }
-    } else if (p === 'remove') {
-      const t = state.removing.team;
-      status.textContent = `${t + 1} ${state.teams[t].name}：空きマスに戻す他チームのパネルを盤面でクリック`;
-      gb.append(h('button', { onclick: togglePickTimer }, state.pick && state.pick.deadline ? '選択タイマーを止める' : '選択タイマーを再開'));
-      gb.append(h('button', { onclick: () => commit(finishQuestion) }, '特典を使わない'));
     } else if (p === 'ended') {
-      status.textContent = `${state.endReason}。結果を確認して「写真を公開」を押してください`;
-      gb.append(h('button', { class: 'primary', onclick: () => commit(() => { state.phase = 'reveal'; state.revealAt = Date.now(); }) }, '写真を公開'));
-      gb.append(h('button', { class: 'ghost', onclick: () => commit(() => { state.phase = 'results'; }) }, '写真を飛ばして結果発表へ'));
-    } else if (p === 'reveal') {
-      status.textContent = photoUrl ? '写真を公開しました。最後に「結果発表へ」で順位を発表します' : '写真が設定されていません（設定から選べます）';
+      status.textContent = `${state.endReason}。盤面を確認したら「結果発表へ」`;
       gb.append(h('button', { class: 'primary', onclick: () => commit(() => { state.phase = 'results'; }) }, '結果発表へ'));
-      gb.append(h('button', { onclick: () => commit(() => { state.phase = 'ended'; state.revealAt = null; }) }, 'パネルに戻す'));
     } else if (p === 'results') {
       status.textContent = '結果発表のページです。表彰が終わったら余興は終了です';
-      gb.append(h('button', { onclick: () => commit(() => { state.phase = 'reveal'; state.revealAt = Date.now() - 60 * 1000; }) }, '写真に戻る'));
-      gb.append(h('button', { onclick: () => commit(() => { state.phase = 'ended'; state.revealAt = null; }) }, 'パネルに戻す'));
+      gb.append(h('button', { onclick: () => commit(() => { state.phase = 'ended'; }) }, 'パネルに戻す'));
     }
 
     gb.append(h('span', { class: 'spacer' }));
@@ -1220,11 +1170,10 @@
       teamChips()],
     () => [h('div', { class: 'slideTitle' }, '答え方'),
       points(['早押しボタンを押す前は、', hl('テーブルで相談OK')],
-        ['押したら', hl('5秒以内'), 'に答える'],
-        ['間違えると、', hl('次の1問はお休み')])],
+        ['押したら', hl('5秒以内'), 'に答える'])],
     () => [h('div', { class: 'slideTitle' }, 'パネルの置き方'),
       points(['正解で', hl('2枚'), '。1枚ずつ置きます'],
-        ['置きたいマスを', hl('番号で'), '答える（10秒以内）'],
+        ['置きたいマスを', hl('番号で'), '答える'],
         ['挟めるマスがあれば、', hl('必ずそこ'), 'に置く'],
         'なければ、自分の色のとなりに置く')],
     () => [h('div', { class: 'slideTitle' }, '挟むと、裏返る'),
@@ -1232,12 +1181,9 @@
       h('div', { class: 'demoCaption' }, '縦・横・斜め、どの向きでもOK。色が混ざっていてもまとめて裏返ります')],
     () => [h('div', { class: 'slideTitle' }, state.drawSet.length ? `${state.drawSet.join('・')}問目のあとは ` : '', h('em', {}, 'カード抽選')),
       points(['伏せた', hl('6枚のカード'), 'から、新郎新婦が1枚選びます'],
-        ['当たったチームは', hl('2枚'), 'パネルを置ける'],
-        ['お休み中のチームにも', hl('チャンスあり'), '！'])],
+        ['当たったチームは', hl('2枚'), 'パネルを置ける'])],
     () => [h('div', { class: 'slideTitle' }, `最終${ATTACK_Q}問目は `, h('em', {}, 'アタックチャンス')),
-      points(['正解すると', hl('3枚'), '置いて、さらに', hl('他チームのパネルを1枚消せる')],
-        `${MAX_Q}問・20分・全マスが埋まる、のどれかで終了`,
-        ['パネルの裏には……', hl('お楽しみに！')])],
+      points(['正解すると', hl('3枚'), '置ける'])],
   ];
 
   // ---- 平成モード：タイトル画面を流れるグッズ（すべてこのファイル内で描いたオリジナルの絵） ----
@@ -1385,10 +1331,6 @@
       ps.textContent = `${Math.ceil(l / 1000)}秒${p.deadline ? '' : '（停止中）'}`;
     }
 
-    if (state.phase === 'reveal') {
-      const n = Math.floor((Date.now() - state.revealAt) / REVEAL_STEP_MS) + 1;
-      cells.forEach((el, i) => el.classList.toggle('gone', i < n));
-    }
   }
 
   // カード抽選の表示。伏せた6枚を並べ、めくったカードだけ中身を見せる
@@ -1432,7 +1374,6 @@
   let titlePhotosVer = 0;
   function render() {
     document.body.classList.toggle('heisei', state.heisei !== false);
-    document.body.classList.toggle('revealing', state.phase === 'reveal');
     const tk = document.querySelector('#ticker span');
     const tt = tickerText();
     if (tk.textContent !== tt) tk.textContent = tt;
@@ -1456,9 +1397,6 @@
     if (VIEW !== 'operator') return;
     if (state.phase === 'place') {
       if (legalInfo(state.board, state.placing.team).cells.includes(i)) place(i);
-    } else if (state.phase === 'remove') {
-      const v = state.board[i];
-      if (v !== -1 && v !== state.removing.team) removePanel(i);
     }
   }
 
@@ -1504,7 +1442,6 @@
   // 観客用画面は操作画面の変更を受け取って描画する
   window.addEventListener('storage', e => {
     if (e.key === KEY) { state = load() || initialState(); render(); }
-    if (e.key === PHOTO_KEY) { photoUrl = loadPhoto(); render(); }
     if (e.key === TITLE_PHOTO_KEY) { titlePhotos = loadTitlePhotos(); titlePhotosVer++; render(); }
   });
 
@@ -1520,10 +1457,6 @@
     $('drawInput').value = state.drawSet.join(',');
     $('subtitleInput').value = state.subtitle;
     $('heiseiInput').checked = state.heisei !== false;
-    const pv = $('photoPreview');
-    pv.style.display = photoUrl ? 'block' : 'none';
-    if (photoUrl) pv.src = photoUrl;
-    $('photoInput').value = '';
     dlg.showModal();
   }
   $('saveSettings').addEventListener('click', () => {
@@ -1538,30 +1471,6 @@
       state.drawSet = [...new Set(draw)].sort((a, b) => a - b);
       state.subtitle = subtitle;
     });
-  });
-  $('photoInput').addEventListener('change', e => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const img = new Image();
-    const src = URL.createObjectURL(file);
-    img.onload = () => {
-      const s = Math.min(img.width, img.height);
-      const cv = document.createElement('canvas');
-      cv.width = cv.height = 1200;
-      cv.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 1200, 1200);
-      URL.revokeObjectURL(src);
-      let q = 0.88, url;
-      do { url = cv.toDataURL('image/jpeg', q); q -= 0.1; } while (url.length > 2500000 && q > 0.3);
-      try { localStorage.setItem(PHOTO_KEY, url); }
-      catch (err) { alert('写真を保存できませんでした。小さい写真を選んでください。'); return; }
-      photoUrl = url;
-      const pv = $('photoPreview');
-      pv.src = url;
-      pv.style.display = 'block';
-      render();
-    };
-    img.onerror = () => alert('この画像は読み込めませんでした。JPEGかPNGを選んでください。');
-    img.src = src;
   });
   // タイトル画面に流す写真：中央を正方形に切り抜き、小さくして保存する
   function shrinkPhoto(file) {
