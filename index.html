@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>アタック25</title>
+<title>アタック２５</title>
 <style>
   :root {
     --bg: #0f1530;
@@ -41,8 +41,6 @@
   }
   #qLabel { letter-spacing: .05em; }
   #badge { padding: .4vh 1.2vw; border-radius: 1vh; font-size: 3vh; display: none; }
-  #badge.hard { display: inline-block; background: #ff8a3d; color: #1b1000; }
-  #badge.easy { display: inline-block; background: #8fb3ff; color: #06163a; }
   #badge.draw { display: inline-block; background: #c58bff; color: #1e0636; }
   #badge.attack { display: inline-block; background: #e8164a; color: #fff; animation: blink 1s steps(2) infinite; }
   #badge.rescue { display: inline-block; background: #3dbb8a; color: #002014; }
@@ -103,7 +101,13 @@
   @keyframes pop { 0% { transform: scale(.3); } 70% { transform: scale(1.1); } 100% { transform: scale(1); } }
   /* カード抽選（盤面の上に重ねて表示） */
   #drawStage { position: absolute; inset: 0; z-index: 5; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 3cqh; border-radius: 1.8cqh; background: rgba(10, 14, 36, .94); }
-  body.drawing #drawStage { display: flex; }
+  body.drawing #drawStage { display: flex; animation: drawIn .6s ease-out; }
+  @keyframes drawIn { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: scale(1); } }
+  /* 問題が終わってからカード抽選に入るまでの予告（盤面は見せたまま下に帯を出す） */
+  #drawCall { position: absolute; left: 6%; right: 6%; bottom: 4%; z-index: 4; display: none; padding: 2cqh 0; border-radius: 1.6cqh; text-align: center; font-size: 6cqh; font-weight: 900; letter-spacing: .08em; background: rgba(10, 14, 36, .9); color: #fff; box-shadow: 0 0 0 .4cqh #c58bff; }
+  #drawCall small { display: block; font-size: 3cqh; font-weight: 700; color: var(--accent); letter-spacing: 0; }
+  body.drawCall #drawCall { display: block; animation: drawCallIn .5s 1.2s ease-out both; }
+  @keyframes drawCallIn { from { opacity: 0; transform: translateY(40%); } to { opacity: 1; transform: translateY(0); } }
   #drawStage .drawTitle { font-size: 7cqh; font-weight: 900; letter-spacing: .08em; }
   #drawStage .drawCards { display: grid; grid-template-columns: repeat(3, auto); gap: 3cqh 4cqh; }
   .dcard { width: 22cqh; height: 30cqh; border-radius: 2cqh; transition: opacity .3s, transform .2s; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2cqh; box-shadow: 0 1.5cqh 4cqh rgba(0,0,0,.45); }
@@ -202,6 +206,24 @@
   .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--u) * 1.4); margin-top: calc(var(--u) * 5); }
   .chips div { display: flex; align-items: center; gap: calc(var(--u) * 1); padding: calc(var(--u) * .8) calc(var(--u) * 2) calc(var(--u) * .8) calc(var(--u) * .8); border-radius: calc(var(--u) * 1.2); background: var(--panel); font-size: calc(var(--u) * 2.8); font-weight: 700; }
   .chips b { width: calc(var(--u) * 5); height: calc(var(--u) * 5); border-radius: calc(var(--u) * .9); display: flex; align-items: center; justify-content: center; color: #fff; font-size: calc(var(--u) * 3.2); }
+  /* 結果発表（最後のページ）。下位から順に出して、優勝チームを最後に見せる */
+  .results { display: flex; flex-direction: column; gap: calc(var(--u) * 1); width: min(90vw, calc(var(--u) * 100)); }
+  #intro .slideTitle:has(+ .results) { margin-bottom: calc(var(--u) * 2); font-size: calc(var(--u) * 6); }
+  .rrow { display: grid; grid-template-columns: calc(var(--u) * 13) calc(var(--u) * 6) 1fr auto; align-items: center; gap: calc(var(--u) * 2); padding: calc(var(--u) * .7) calc(var(--u) * 3); white-space: nowrap; border-radius: calc(var(--u) * 1.6); background: var(--panel); font-weight: 900; animation: rIn .6s ease-out backwards; }
+  .rrow .rk { font-size: calc(var(--u) * 4); text-align: left; }
+  .rrow .ch { height: calc(var(--u) * 6); border-radius: calc(var(--u) * 1); display: flex; align-items: center; justify-content: center; color: #fff; font-size: calc(var(--u) * 4); }
+  .rrow .nm { font-size: calc(var(--u) * 4); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rrow .ct { font-size: calc(var(--u) * 5); }
+  .rrow .ct small { font-size: .5em; margin-left: .2em; color: var(--muted); }
+  .rrow.top { transform-origin: center; padding-top: calc(var(--u) * 1.4); padding-bottom: calc(var(--u) * 1.4); box-shadow: 0 0 0 calc(var(--u) * .6) var(--accent); animation: rIn .8s ease-out backwards, pulse 1s ease-in-out infinite alternate; }
+  .rrow.top .rk { color: var(--accent); }
+  .rnote { margin-top: calc(var(--u) * 2); font-size: calc(var(--u) * 3.8); font-weight: 800; color: var(--accent); animation: rIn .6s ease-out backwards; }
+  @keyframes rIn { from { opacity: 0; transform: translateY(calc(var(--u) * 6)) scale(.96); } to { opacity: 1; transform: none; } }
+  body.heisei .rrow { background: linear-gradient(#ffffff, #dcdcf0); color: #1a1a6e; border: .3vh solid #fff; box-shadow: 0 .6vh 0 #8a8ab8; }
+  body.heisei .rrow .ct small { color: #5a5a8e; }
+  body.heisei .rrow.top { background: linear-gradient(#fff9c4, #ffd23c); box-shadow: 0 0 0 .6vh #ff3ca0, 0 0 4vh 1vh #ff3ca0; }
+  body.heisei .rrow.top .rk { color: #e0004d; }
+  body.heisei .rnote { color: #fff; text-shadow: 0 0 1vh #ff3ca0; }
   .slideTitle { font-size: calc(var(--u) * 7); font-weight: 900; margin-bottom: calc(var(--u) * 4); }
   .slideTitle em { font-style: normal; color: var(--accent); }
   .points { list-style: none; padding: 0; margin: 0; text-align: left; font-size: calc(var(--u) * 4.2); font-weight: 700; line-height: 1.5; }
@@ -345,8 +367,6 @@
     box-shadow: 0 0 0 .45vh #e60033, .3vh .5vh 0 .45vh rgba(0,0,0,.4);
     animation: heiseiBoyon .9s ease-in-out infinite;
   }
-  body.heisei #badge.hard { background: radial-gradient(circle at 35% 30%, #fff6a8, #ff8a00); color: #c4001d; }
-  body.heisei #badge.easy { background: radial-gradient(circle at 35% 30%, #d8f4ff, #3aa2ff); color: #fff; text-shadow: 0 0 .3vh #003b8a, 0 0 .3vh #003b8a; }
   body.heisei #badge.draw { background: radial-gradient(circle at 35% 30%, #ffe0ff, #e05bff); color: #fff; text-shadow: 0 0 .3vh #5a007a, 0 0 .3vh #5a007a; }
   body.heisei #badge.attack { background: radial-gradient(circle at 35% 30%, #ff9ab0, #ff0040); animation: heiseiBoyon .5s ease-in-out infinite, heiseiRainbow 1.5s linear infinite; }
   body.heisei #badge.rescue { background: radial-gradient(circle at 35% 30%, #d9ffd9, #20c060); color: #fff; }
@@ -521,6 +541,7 @@
 
   /* カード抽選 */
   body.heisei #drawStage { background: rgba(18, 0, 94, .9); }
+  body.heisei #drawCall { background: rgba(18, 0, 94, .92); box-shadow: 0 0 0 .4cqh #ff3ca0, 0 0 3cqh #ff3ca0; text-shadow: 0 0 1cqh #ff3ca0; }
   body.heisei #drawStage .drawTitle::before { content: "★"; }
   body.heisei #drawStage .drawTitle::after { content: "★"; }
   body.heisei .dcard.back {
@@ -550,6 +571,7 @@
   <div id="boardWrap">
     <div id="board"></div>
     <div id="noPhoto">写真が設定されていません</div>
+    <div id="drawCall">このあと カード抽選！<small>新郎新婦がカードを1枚選びます</small></div>
     <div id="drawStage"><div class="drawTitle">カード抽選</div><div class="drawCards"></div><div class="drawNote"></div></div>
   </div>
   <div id="teams"></div>
@@ -574,13 +596,9 @@
     <button type="button" id="clearTitlePhotos" class="ghost">流す写真を消す</button>
     <label>チーム名（テーブル名）</label>
     <div class="nameGrid" id="nameGrid"></div>
-    <label>難問（3枚）にする問題番号</label>
-    <input type="text" id="hardInput" placeholder="例：6,11">
-    <label>1枚問題にする問題番号</label>
-    <input type="text" id="easyInput" placeholder="例：1,2">
-    <label>カード抽選にする問題番号</label>
+    <label>このあとにカード抽選を入れる問題番号</label>
     <input type="text" id="drawInput" placeholder="例：4,8">
-    <div class="note">アタックチャンスは10問目で固定です。</div>
+    <div class="note">正解で置けるのは2枚。最終問題（10問目）のアタックチャンスだけ3枚です。</div>
     <label>パネル裏の写真</label>
     <input type="file" id="photoInput" accept="image/*">
     <div class="note">中央を正方形に切り抜いて使います。顔が中央に来る写真を選んでください。</div>
@@ -609,7 +627,7 @@
   const SIZE = N * N;
   const CENTER = [12]; // 中央の13番
   const ATTACK_Q = 10;
-  const MAX_Q = 12;
+  const MAX_Q = 10;
   const MAIN_MS = 20 * 60 * 1000;
   const PICK_MS = 10 * 1000;
   const REVEAL_STEP_MS = 110;
@@ -623,15 +641,13 @@
   // ---- 状態 ----
   function initialState() {
     return {
-      v: 2, // 2: 12問制（アタックチャンス10問目・難問6/11問目）
+      v: 3, // 3: 10問制（正解は2枚、10問目のアタックチャンスだけ3枚）
       subtitle: '',
       heisei: true, // 平成モード
       slide: 0,
       teams: COLORS.map((c, i) => ({ name: `チーム${i + 1}` })),
       board: Array(SIZE).fill(-1),
       q: 1,
-      hardSet: [6, 11],
-      easySet: [],
       drawSet: [4, 8],
       drawDeck: [],  // カード抽選：伏せた6枚それぞれの中身（チーム番号）。最初にめくるときに混ぜる
       drawFlips: [], // めくったカードの位置（めくった順）
@@ -640,7 +656,7 @@
       rescueDone: false,
       resting: [],
       wrong: [],
-      phase: 'title', // title | rules | answer | place | remove | ended | reveal
+      phase: 'title', // title | rules | answer | drawIntro | draw | place | remove | ended | reveal | results
       placing: null,   // { team, left, total, attack }
       removing: null,  // { team }
       pick: null,      // { deadline, pausedLeft }
@@ -656,16 +672,14 @@
     try {
       const s = JSON.parse(localStorage.getItem(KEY));
       if (!s || !Array.isArray(s.board) || s.board.length !== SIZE) return null;
-      if (s.v === 1) {
-        // 20問制で保存されたデータ：難問を12問制の配置に直し、範囲外の問題番号を外す
+      if (s.v === 1 || s.v === 2) {
+        // 20問制・12問制で保存されたデータ：範囲外の問題番号を外す
         const inRange = arr => (arr || []).filter(n => n <= MAX_Q && n !== ATTACK_Q);
-        s.hardSet = initialState().hardSet;
-        s.easySet = inRange(s.easySet);
         s.drawSet = inRange(s.drawSet);
-        s.v = 2;
+        s.v = 3;
         migrated = true;
       }
-      if (s.v === 2) return { ...initialState(), ...s };
+      if (s.v === 3) return { ...initialState(), ...s };
     } catch (e) {}
     return null;
   }
@@ -768,11 +782,11 @@
     state.board.forEach(v => { if (v !== -1) c[v]++; });
     return c;
   };
+  const isOver = () => state.phase === 'ended' || state.phase === 'reveal' || state.phase === 'results';
   const emptyCount = () => state.board.filter(v => v === -1).length;
   const isAttack = () => !state.rescue && state.q === ATTACK_Q;
-  const isDraw = () => !state.rescue && !isAttack() && state.drawSet.includes(state.q);
-  const isHard = () => !state.rescue && !isAttack() && !isDraw() && state.hardSet.includes(state.q);
-  const isEasy = () => !state.rescue && !isAttack() && !isDraw() && !isHard() && state.easySet.includes(state.q);
+  // カード抽選は問題ではなく、drawSet の問題が終わったあとに入る（抽選中と、抽選で当たったチームの配置中）
+  const isDraw = () => state.phase === 'drawIntro' || state.phase === 'draw' || (state.phase === 'place' && !!(state.placing && state.placing.draw));
   const freshPick = () => ({ deadline: Date.now() + PICK_MS, pausedLeft: null });
   function mainLeft() {
     const m = state.main;
@@ -813,13 +827,30 @@
 
   function finishQuestion() {
     if (emptyCount() === 0) return endGame(`全${SIZE}マスが埋まりました`);
+    // 抽選する問題が終わったら、次の問題の前にカード抽選を入れる（最終問題のあとや本編20分経過後は入れない）
+    if (!state.rescue && state.drawSet.includes(state.q) && state.q < MAX_Q && mainLeft() > 0) {
+      state.placing = null;
+      state.removing = null;
+      state.pick = null;
+      state.drawDeck = [];
+      state.drawFlips = [];
+      state.drawPicks = [];
+      state.phase = 'drawIntro'; // 盤面を見せてから、操作係の合図で抽選に入る
+      return;
+    }
+    nextQuestion();
+  }
+
+  // カード抽選の配置が終わったら次の問題へ
+  function finishDraw() {
+    if (emptyCount() === 0) return endGame(`全${SIZE}マスが埋まりました`);
     nextQuestion();
   }
 
   function correct(t) {
     commit(() => {
       const attack = isAttack();
-      const n = attack || isHard() ? 3 : isEasy() ? 1 : 2;
+      const n = attack ? 3 : 2; // 最終問題のアタックチャンスだけ3枚、それ以外は2枚
       state.phase = 'place';
       state.placing = { team: t, left: n, total: n, attack };
       state.pick = freshPick();
@@ -836,7 +867,7 @@
 
   function cancelCorrect() {
     commit(() => {
-      state.phase = 'answer';
+      state.phase = state.placing && state.placing.draw ? 'draw' : 'answer';
       state.placing = null;
       state.pick = null;
     });
@@ -851,9 +882,9 @@
     }
     return a;
   }
-  // 伏せたカードを1枚めくる（2枚まで）
+  // 伏せたカードを1枚めくる（めくれるのは1枚だけ）
   function drawFlip(slot) {
-    if (state.drawFlips.length >= 2 || state.drawFlips.includes(slot)) return;
+    if (state.drawFlips.length >= 1) return;
     commit(() => {
       if (state.drawDeck.length !== 6) state.drawDeck = shuffled([0, 1, 2, 3, 4, 5]);
       state.drawFlips = [...state.drawFlips, slot];
@@ -863,12 +894,12 @@
   function drawRedo() {
     commit(() => { state.drawDeck = []; state.drawFlips = []; state.drawPicks = []; });
   }
-  // 引いた順に1枚ずつ置く
+  // 当たったチームが2枚置く
   function startDrawPlacement() {
     commit(() => {
       const [first, ...queue] = state.drawPicks;
       state.phase = 'place';
-      state.placing = { team: first, left: 1, total: 1, attack: false, draw: true, queue };
+      state.placing = { team: first, left: 2, total: 2, attack: false, draw: true, queue };
       state.pick = freshPick();
       state.last = null;
     });
@@ -894,8 +925,10 @@
         return;
       }
       const attack = state.placing.attack;
+      const draw = state.placing.draw;
       state.placing = null;
       state.pick = null;
+      if (draw) return finishDraw();
       if (attack && state.board.some(v => v !== -1 && v !== t)) {
         state.phase = 'remove';
         state.removing = { team: t };
@@ -1025,10 +1058,10 @@
   }
 
   function renderHeader() {
-    const ended = state.phase === 'ended' || state.phase === 'reveal';
-    $('qLabel').textContent = state.phase === 'title' ? ''
+    const ended = isOver();
+    $('qLabel').textContent = state.phase === 'title' || state.phase === 'results' ? ''
       : state.phase === 'rules' ? `ルール説明 ${state.slide + 1} / ${SLIDES.length}`
-      : ended ? '結果発表' : state.rescue ? '救済問題' : `第${state.q}問 / ${MAX_Q}`;
+      : ended ? '結果発表' : state.rescue ? '救済問題' : isDraw() ? `第${state.q}問のあと` : `第${state.q}問 / ${MAX_Q}`;
     const badge = $('badge');
     badge.className = '';
     badge.textContent = '';
@@ -1038,8 +1071,6 @@
       if (state.rescue) { badge.className = 'rescue'; badge.textContent = '0枚のチームのみ'; }
       else if (isAttack()) { badge.className = 'attack'; badge.textContent = 'アタックチャンス'; }
       else if (isDraw()) { badge.className = 'draw'; badge.textContent = 'カード抽選'; }
-      else if (isHard()) { badge.className = 'hard'; badge.textContent = '難問・3枚'; }
-      else if (isEasy()) { badge.className = 'easy'; badge.textContent = '1枚問題'; }
     }
     const info = $('pickInfo');
     info.textContent = '';
@@ -1063,13 +1094,13 @@
     wrap.textContent = '';
     const c = counts();
     const r = ranks();
-    const ended = state.phase === 'ended' || state.phase === 'reveal';
+    const ended = isOver();
     state.teams.forEach((tm, t) => {
       const tags = [];
       if (ended) tags.push(r[t] === 1 ? '優勝' : `${r[t]}位`);
       else {
         if (state.resting.includes(t) && !state.rescue && !isAttack() && !isDraw()) tags.push('休み');
-        if (isDraw() && state.drawPicks.includes(t)) tags.push(`カード${state.drawPicks.indexOf(t) + 1}枚目`);
+        if (isDraw() && state.drawPicks.includes(t)) tags.push('カード当たり');
         if (state.wrong.includes(t)) tags.push('誤答');
         if (state.placing && state.placing.team === t) tags.push('配置中');
         if (state.removing && state.removing.team === t) tags.push('特典');
@@ -1105,12 +1136,15 @@
         : 'ルール説明中です。←→キーでも進められます';
       gb.append(h('button', { onclick: () => gotoSlide(state.slide - 1) }, '← 前へ'));
       gb.append(h('button', { class: 'primary', onclick: () => gotoSlide(state.slide + 1) }, last ? '本編スタート（タイマー開始）' : '次へ →'));
-    } else if (p === 'answer' && isDraw()) {
+    } else if (p === 'drawIntro') {
+      status.textContent = `第${state.q}問が終わりました。盤面を見せて、このあとカード抽選があることを紹介したら「カード抽選へ」`;
+      gb.append(h('button', { class: 'primary', onclick: () => commit(() => { state.phase = 'draw'; }) }, 'カード抽選へ'));
+      gb.append(h('button', { class: 'ghost', onclick: () => commit(nextQuestion) }, '抽選を飛ばす（次の問題へ）'));
+    } else if (p === 'draw') {
       const picks = state.drawPicks;
-      status.textContent = picks.length === 0 ? 'カード抽選：新郎新婦が選んだカードを、盤面の上のカードからクリックしてめくってください（2枚）'
-        : picks.length === 1 ? '2枚目に選んだカードをクリックしてめくってください'
-        : '「配置へ進む」で、めくった順に1枚ずつ置きます';
-      gb.append(h('button', { class: 'primary', disabled: picks.length < 2, onclick: startDrawPlacement }, '配置へ進む'));
+      status.textContent = picks.length === 0 ? `第${state.q}問のあとのカード抽選：` + '新郎新婦が選んだカードを、盤面の上のカードからクリックしてめくってください（1枚）'
+        : '「配置へ進む」で、当たったチームが2枚置きます';
+      gb.append(h('button', { class: 'primary', disabled: picks.length < 1, onclick: startDrawPlacement }, '配置へ進む'));
       gb.append(h('button', { disabled: !picks.length, onclick: drawRedo }, 'カードを混ぜ直す'));
       gb.append(h('button', { class: 'ghost', onclick: () => commit(nextQuestion) }, '抽選を飛ばす（次の問題へ）'));
     } else if (p === 'answer') {
@@ -1131,22 +1165,7 @@
             h('button', { class: 'ok', disabled: blocked || isWrong, onclick: () => correct(t) }, '正解'),
             h('button', { class: isWrong ? 'ghost' : 'ng', disabled: blocked, onclick: () => wrong(t) }, isWrong ? '誤答を取消' : '誤答'))));
       });
-      gb.append(h('button', { class: 'primary', onclick: () => commit(nextQuestion) }, state.rescue ? '救済問題を終える' : '流す（次の問題へ）'));
-      if (!state.rescue && !attack) {
-        // 難問と1枚問題は同じ問題に重ねない
-        const setKind = kind => commit(() => {
-          const on = kind === 'hard' ? isHard() : isEasy();
-          const without = arr => arr.filter(n => n !== state.q);
-          state.hardSet = without(state.hardSet);
-          state.easySet = without(state.easySet);
-          if (!on) {
-            const key = kind === 'hard' ? 'hardSet' : 'easySet';
-            state[key] = [...state[key], state.q].sort((a, b) => a - b);
-          }
-        });
-        gb.append(h('button', { onclick: () => setKind('hard') }, isHard() ? '難問を解除' : 'この問題を難問（3枚）に'));
-        gb.append(h('button', { onclick: () => setKind('easy') }, isEasy() ? '1枚問題を解除' : 'この問題を1枚問題に'));
-      }
+      gb.append(h('button', { class: 'primary', onclick: () => commit(finishQuestion) }, state.rescue ? '救済問題を終える' : state.drawSet.includes(state.q) && state.q < MAX_Q ? '流す（カード抽選へ）' : '流す（次の問題へ）'));
       if (attack && !state.rescue && !state.rescueDone && zeroTeams.length && state.wrong.length === 0) {
         gb.append(h('button', { onclick: () => commit(() => { state.rescue = true; state.rescueDone = true; state.wrong = []; }) },
           `救済問題を出す（0枚：${zeroTeams.map(t => t + 1).join('・')}）`));
@@ -1156,7 +1175,7 @@
       const t = state.placing.team;
       status.textContent = `${t + 1} ${state.teams[t].name}：チームが言ったマスを盤面でクリック（あと${state.placing.left}枚）。10秒過ぎると自動でランダムに置きます`;
       gb.append(h('button', { onclick: togglePickTimer }, state.pick && state.pick.deadline ? '選択タイマーを止める' : '選択タイマーを再開'));
-      const firstDraw = state.placing.draw && state.placing.queue.length === state.drawPicks.length - 1;
+      const firstDraw = state.placing.draw && state.placing.left === state.placing.total;
       if (!state.placing.draw && state.placing.left === state.placing.total) {
         gb.append(h('button', { class: 'ng', onclick: cancelCorrect }, '正解を取り消す（押し間違い）'));
       } else if (firstDraw) {
@@ -1170,8 +1189,14 @@
     } else if (p === 'ended') {
       status.textContent = `${state.endReason}。結果を確認して「写真を公開」を押してください`;
       gb.append(h('button', { class: 'primary', onclick: () => commit(() => { state.phase = 'reveal'; state.revealAt = Date.now(); }) }, '写真を公開'));
+      gb.append(h('button', { class: 'ghost', onclick: () => commit(() => { state.phase = 'results'; }) }, '写真を飛ばして結果発表へ'));
     } else if (p === 'reveal') {
-      status.textContent = photoUrl ? '写真を公開しました' : '写真が設定されていません（設定から選べます）';
+      status.textContent = photoUrl ? '写真を公開しました。最後に「結果発表へ」で順位を発表します' : '写真が設定されていません（設定から選べます）';
+      gb.append(h('button', { class: 'primary', onclick: () => commit(() => { state.phase = 'results'; }) }, '結果発表へ'));
+      gb.append(h('button', { onclick: () => commit(() => { state.phase = 'ended'; state.revealAt = null; }) }, 'パネルに戻す'));
+    } else if (p === 'results') {
+      status.textContent = '結果発表のページです。表彰が終わったら余興は終了です';
+      gb.append(h('button', { onclick: () => commit(() => { state.phase = 'reveal'; state.revealAt = Date.now() - 60 * 1000; }) }, '写真に戻る'));
       gb.append(h('button', { onclick: () => commit(() => { state.phase = 'ended'; state.revealAt = null; }) }, 'パネルに戻す'));
     }
 
@@ -1198,18 +1223,18 @@
         ['押したら', hl('5秒以内'), 'に答える'],
         ['間違えると、', hl('次の1問はお休み')])],
     () => [h('div', { class: 'slideTitle' }, 'パネルの置き方'),
-      points(['正解で', hl('2枚'), '（難問は', hl('3枚'), '、1枚問題は', hl('1枚'), '）。1枚ずつ置きます'],
+      points(['正解で', hl('2枚'), '。1枚ずつ置きます'],
         ['置きたいマスを', hl('番号で'), '答える（10秒以内）'],
         ['挟めるマスがあれば、', hl('必ずそこ'), 'に置く'],
         'なければ、自分の色のとなりに置く')],
     () => [h('div', { class: 'slideTitle' }, '挟むと、裏返る'),
       h('div', { class: 'demo' }, h('div', { class: 'd0' }), h('div', { class: 'd1' }), h('div', { class: 'd2' }), h('div', { class: 'd3' })),
       h('div', { class: 'demoCaption' }, '縦・横・斜め、どの向きでもOK。色が混ざっていてもまとめて裏返ります')],
-    () => [h('div', { class: 'slideTitle' }, state.drawSet.length ? `${state.drawSet.join('・')}問目は ` : '', h('em', {}, 'カード抽選')),
-      points(['伏せた', hl('6枚のカード'), 'から、新郎新婦が2枚選びます'],
-        ['当たったチームは', hl('1枚ずつ'), 'パネルを置ける'],
+    () => [h('div', { class: 'slideTitle' }, state.drawSet.length ? `${state.drawSet.join('・')}問目のあとは ` : '', h('em', {}, 'カード抽選')),
+      points(['伏せた', hl('6枚のカード'), 'から、新郎新婦が1枚選びます'],
+        ['当たったチームは', hl('2枚'), 'パネルを置ける'],
         ['お休み中のチームにも', hl('チャンスあり'), '！'])],
-    () => [h('div', { class: 'slideTitle' }, `${ATTACK_Q}問目は `, h('em', {}, 'アタックチャンス')),
+    () => [h('div', { class: 'slideTitle' }, `最終${ATTACK_Q}問目は `, h('em', {}, 'アタックチャンス')),
       points(['正解すると', hl('3枚'), '置いて、さらに', hl('他チームのパネルを1枚消せる')],
         `${MAX_Q}問・20分・全マスが埋まる、のどれかで終了`,
         ['パネルの裏には……', hl('お楽しみに！')])],
@@ -1278,14 +1303,36 @@
         ...flows.slice(0, 1),
         h('div', {},
           h('div', { class: 'logo' }, ...COLORS.map((c, i) => h('span', { style: `background:${c.bg};animation-delay:${i * 0.08}s` }))),
-          h('div', { class: 'titleText' }, 'アタック25', h('small', {}, 'ATTACK 25')),
+          h('div', { class: 'titleText' }, 'アタック２５', h('small', {}, 'ATTACK 25')),
           ...(state.subtitle ? [h('div', { class: 'subtitle' }, state.subtitle)] : []),
           teamChips(),
           h('div', { class: 'kiriban' }, 'あなたは', h('b', {}, '000025'), '人目のお客様です', h('em', {}, 'キリ番ゲット!!'))),
         ...flows.slice(1));
     } else if (state.phase === 'rules') {
       el.append(...SLIDES[state.slide]().filter(Boolean));
+    } else if (state.phase === 'results') {
+      el.append(...resultsPage());
     }
+  }
+
+  // 結果発表のページ。枚数の多い順に並べ、下位から順に出てくるように遅らせる
+  function resultsPage() {
+    const c = counts();
+    const r = ranks();
+    const order = c.map((n, t) => t).sort((a, b) => c[b] - c[a] || a - b);
+    const delay = i => (order.length - 1 - i) * 0.5 + (r[order[i]] === 1 ? 0.8 : 0);
+    const tops = order.filter(t => r[t] === 1);
+    return [
+      h('div', { class: 'slideTitle' }, h('em', {}, '結果発表')),
+      h('div', { class: 'results' }, ...order.map((t, i) =>
+        h('div', { class: 'rrow' + (r[t] === 1 ? ' top' : ''), style: `animation-delay:${delay(i)}s${r[t] === 1 ? `,${delay(i) + 0.8}s` : ''}` },
+          h('div', { class: 'rk' }, r[t] === 1 ? '👑 1位' : `${r[t]}位`),
+          h('div', { class: 'ch', style: `background:${COLORS[t].bg}` }, String(t + 1)),
+          h('div', { class: 'nm' }, state.teams[t].name),
+          h('div', { class: 'ct' }, String(c[t]), h('small', {}, '枚'))))),
+      h('div', { class: 'rnote', style: `animation-delay:${delay(0) + 0.8}s` },
+        tops.length > 1 ? `${tops.map(t => state.teams[t].name).join('・')} が同数！ 決勝問題へ` : `優勝は ${state.teams[tops[0]].name}！ おめでとうございます！`),
+    ];
   }
 
   // ---- 3Dのタイトル画面 ----
@@ -1300,7 +1347,7 @@
       document.head.append(s);
     });
   }
-  const title3dOpts = () => ({ title: 'アタック25', art: HS_ART, logos: HS_LOGOS, photos: titlePhotos, photoVer: titlePhotosVer, lite: VIEW === 'operator' });
+  const title3dOpts = () => ({ title: 'アタック２５', art: HS_ART, logos: HS_LOGOS, photos: titlePhotos, photoVer: titlePhotosVer, lite: VIEW === 'operator' });
   function syncTitle3d() {
     const want = state.phase === 'title' && state.heisei !== false && !title3dFailed;
     if (!want) {
@@ -1327,7 +1374,7 @@
   function updateTimers() {
     const left = mainLeft();
     const mt = $('mainTimer');
-    const ended = state.phase === 'ended' || state.phase === 'reveal';
+    const ended = isOver();
     mt.textContent = !ended && left <= 0 ? '時間切れ（この問題で終了）' : fmt(left);
     mt.classList.toggle('warn', left <= 60 * 1000);
 
@@ -1347,13 +1394,14 @@
   // カード抽選の表示。伏せた6枚を並べ、めくったカードだけ中身を見せる
   let drawShown = null; // 前回描いた各カードの状態（変わったカードだけ描き直し、めくれたときだけ演出する）
   function renderDraw() {
-    const show = state.phase === 'answer' && isDraw();
+    const show = state.phase === 'draw';
     document.body.classList.toggle('drawing', show);
+    document.body.classList.toggle('drawCall', state.phase === 'drawIntro');
     const wrap = document.querySelector('#drawStage .drawCards');
     if (!show) { wrap.textContent = ''; drawShown = null; return; }
     const first = drawShown === null;
     if (first) { wrap.textContent = ''; for (let i = 0; i < 6; i++) wrap.append(h('div')); drawShown = []; }
-    const done = state.drawFlips.length >= 2;
+    const done = state.drawFlips.length >= 1;
     for (let i = 0; i < 6; i++) {
       const order = state.drawFlips.indexOf(i);
       const t = order >= 0 ? state.drawDeck[i] : null;
@@ -1367,17 +1415,17 @@
       drawShown[i] = key;
     }
     document.querySelector('#drawStage .drawNote').textContent = done
-      ? '当たったチームが1枚ずつ置けます' : '新郎新婦が2枚選びます';
+      ? '当たったチームが2枚置けます' : '新郎新婦が1枚選びます';
   }
 
   // 平成モードの流れるテロップ。文言が変わったときだけ差し替えて、流れが途切れないようにする
   function tickerText() {
     const where = state.phase === 'title' ? 'まもなく開始！'
       : state.phase === 'rules' ? 'ルール説明中'
-      : state.phase === 'ended' || state.phase === 'reveal' ? '結果発表！！'
-      : state.rescue ? '救済問題' : `第${state.q}問`;
+      : isOver() ? '結果発表！！'
+      : state.rescue ? '救済問題' : isDraw() ? `第${state.q}問のあと カード抽選` : `第${state.q}問`;
     const msg = state.subtitle || '祝☆ご結婚おめでとうございます';
-    return `★☆★ ${msg} ★☆★ アタック25 ${where} ★☆★ 本日はお越しいただきありがとうございます (^o^)/ ★☆★ 相互リンク募集中!! ★☆★ `;
+    return `★☆★ ${msg} ★☆★ アタック２５ ${where} ★☆★ 本日はお越しいただきありがとうございます (^o^)/ ★☆★ 相互リンク募集中!! ★☆★ `;
   }
 
   let introKey = null;
@@ -1388,11 +1436,11 @@
     const tk = document.querySelector('#ticker span');
     const tt = tickerText();
     if (tk.textContent !== tt) tk.textContent = tt;
-    const intro = state.phase === 'title' || state.phase === 'rules';
+    const intro = state.phase === 'title' || state.phase === 'rules' || state.phase === 'results';
     document.body.classList.toggle('intro', intro);
     document.body.classList.toggle('title', state.phase === 'title');
     // 同じスライドの再描画ではアニメーションを止めない
-    const key = intro ? `${state.phase}:${state.slide}:${state.subtitle}:${state.heisei !== false}:${titlePhotosVer}:${state.drawSet.join(',')}:${state.teams.map(t => t.name).join('|')}` : null;
+    const key = intro ? `${state.phase}:${state.slide}:${state.phase === 'results' ? counts().join(',') : ''}:${state.subtitle}:${state.heisei !== false}:${titlePhotosVer}:${state.drawSet.join(',')}:${state.teams.map(t => t.name).join('|')}` : null;
     if (key !== introKey) { introKey = key; renderIntro(); }
     syncTitle3d();
     renderHeader();
@@ -1469,8 +1517,6 @@
       grid.append(h('span', { style: `background:${COLORS[t].bg}` }, String(t + 1)),
         h('input', { type: 'text', id: `name${t}`, value: tm.name }));
     });
-    $('hardInput').value = state.hardSet.join(',');
-    $('easyInput').value = state.easySet.join(',');
     $('drawInput').value = state.drawSet.join(',');
     $('subtitleInput').value = state.subtitle;
     $('heiseiInput').checked = state.heisei !== false;
@@ -1483,16 +1529,12 @@
   $('saveSettings').addEventListener('click', () => {
     const names = state.teams.map((tm, t) => $(`name${t}`).value.trim() || `チーム${t + 1}`);
     const parseQs = id => $(id).value.split(/[,、\s]+/).map(Number).filter(n => Number.isInteger(n) && n >= 1 && n <= MAX_Q && n !== ATTACK_Q);
-    const hard = parseQs('hardInput');
-    const easy = parseQs('easyInput').filter(n => !hard.includes(n)); // 重なったら難問を優先
     const draw = parseQs('drawInput');
     const subtitle = $('subtitleInput').value.trim();
     const heisei = $('heiseiInput').checked;
     commit(() => {
       state.heisei = heisei;
       names.forEach((n, t) => { state.teams[t].name = n; });
-      state.hardSet = [...new Set(hard)].sort((a, b) => a - b);
-      state.easySet = [...new Set(easy)].sort((a, b) => a - b);
       state.drawSet = [...new Set(draw)].sort((a, b) => a - b);
       state.subtitle = subtitle;
     });
@@ -1562,8 +1604,8 @@
   });
   $('resetGame').addEventListener('click', () => {
     if (!confirm('盤面と得点をすべて消して最初からやり直します。よろしいですか？')) return;
-    const { teams, hardSet, easySet, drawSet, subtitle, heisei } = state;
-    state = { ...initialState(), teams, hardSet, easySet, drawSet, subtitle, heisei };
+    const { teams, drawSet, subtitle, heisei } = state;
+    state = { ...initialState(), teams, drawSet, subtitle, heisei };
     undoStack = [];
     saveUndo();
     shown.length = 0;
