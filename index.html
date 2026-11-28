@@ -47,7 +47,6 @@
   @keyframes blink { 50% { filter: brightness(1.5); } }
   #pickInfo { flex: 1; min-width: 0; text-align: center; font-size: 3vh; overflow: hidden; text-overflow: ellipsis; }
   #pickInfo .rule { display: block; font-size: 2vh; font-weight: 600; color: var(--muted); }
-  #pickSec { color: var(--accent); margin-left: 1vw; }
 
   /* 盤面と得点 */
   main {
@@ -369,7 +368,6 @@
   body.heisei #pickInfo { color: #fff; text-shadow: .2vh .2vh 0 #e6007a, -.1vh -.1vh 0 #e6007a, .1vh -.1vh 0 #e6007a, -.1vh .1vh 0 #e6007a; }
   body.heisei #pickInfo::before { content: "☆彡 "; color: #ffee00; }
   body.heisei #pickInfo:empty::before { content: none; }
-  body.heisei #pickSec { color: #ffee00; }
 
   /* 盤面：ツヤツヤのパネル */
   body.heisei #board {
@@ -603,7 +601,6 @@
   const CENTER = [12]; // 中央の13番
   const ATTACK_Q = 10;
   const MAX_Q = 10;
-  const PICK_MS = 10 * 1000;
   const KEY = 'a25-state';
   const PHOTO_KEY = 'a25-photo';
   const UNDO_KEY = 'a25-undo';
@@ -631,7 +628,6 @@
       wrong: [],
       phase: 'title', // title | rules | answer | drawIntro | draw | place | ended | results
       placing: null,   // { team, left, total, attack }
-      pick: null,      // { deadline, pausedLeft }
       last: null,      // { cell, flips }
       endReason: null,
     };
@@ -652,7 +648,7 @@
       if (s.v === 3) {
         // 他チームのパネルを消す特典はなくした。その途中で保存されていたら、最終問題が終わったものとして扱う
         if (s.phase === 'reveal') s.phase = 'ended'; // 写真公開はなくした
-        if (s.phase === 'remove') { s.phase = 'ended'; s.endReason = `${MAX_Q}問が終わりました`; s.pick = null; }
+        if (s.phase === 'remove') { s.phase = 'ended'; s.endReason = `${MAX_Q}問が終わりました`; }
         return { ...initialState(), ...s };
       }
     } catch (e) {}
@@ -663,11 +659,7 @@
   }
 
   let state = load() || initialState();
-  // 開き直した直後に期限切れのランダム配置が走らないよう、選択タイマーは止めた状態で再開する
-  if (VIEW === 'operator' && state.pick && state.pick.deadline) {
-    const left = state.pick.deadline - Date.now();
-    state.pick = { deadline: null, pausedLeft: left > 1000 ? left : PICK_MS };
-  }
+  delete state.pick; // マス選びの10秒タイマー（時間切れでランダムに置く）はなくした
   try { localStorage.removeItem(PHOTO_KEY); } catch (e) {} // パネル裏の写真公開はなくした。前に保存した写真は消して容量を空ける
   // 1手戻す履歴も保存し、ページを開き直しても戻せるようにする
   let undoStack = (() => {
@@ -693,7 +685,7 @@
     if (!undoStack.length) return;
     state = JSON.parse(undoStack.pop());
     state.last = null;
-    if (state.pick) state.pick = { deadline: null, pausedLeft: PICK_MS };
+    delete state.pick;
     save();
     saveUndo();
     render();
@@ -754,13 +746,11 @@
   const isAttack = () => !state.rescue && state.q === ATTACK_Q;
   // カード抽選は問題ではなく、drawSet の問題が終わったあとに入る（抽選中と、抽選で当たったチームの配置中）
   const isDraw = () => state.phase === 'drawIntro' || state.phase === 'draw' || (state.phase === 'place' && !!(state.placing && state.placing.draw));
-  const freshPick = () => ({ deadline: Date.now() + PICK_MS, pausedLeft: null });
 
   // ---- 進行 ----
   function endGame(reason) {
     state.phase = 'ended';
     state.placing = null;
-    state.pick = null;
     state.endReason = reason;
   }
 
@@ -769,7 +759,6 @@
     state.drawFlips = [];
     state.drawPicks = [];
     state.placing = null;
-    state.pick = null;
     if (state.rescue) {
       // 救済問題は問題数に数えない。休みの状態もそのまま
       state.rescue = false;
@@ -789,7 +778,6 @@
     // 抽選する問題が終わったら、次の問題の前にカード抽選を入れる（最終問題のあとは入れない）
     if (!state.rescue && state.drawSet.includes(state.q) && state.q < MAX_Q) {
       state.placing = null;
-      state.pick = null;
       state.drawDeck = [];
       state.drawFlips = [];
       state.drawPicks = [];
@@ -811,7 +799,6 @@
       const n = attack ? 3 : 2; // 最終問題のアタックチャンスだけ3枚、それ以外は2枚
       state.phase = 'place';
       state.placing = { team: t, left: n, total: n, attack };
-      state.pick = freshPick();
       state.last = null;
     });
   }
@@ -827,7 +814,6 @@
     commit(() => {
       state.phase = state.placing && state.placing.draw ? 'draw' : 'answer';
       state.placing = null;
-      state.pick = null;
     });
   }
 
@@ -858,7 +844,6 @@
       const [first, ...queue] = state.drawPicks;
       state.phase = 'place';
       state.placing = { team: first, left: 2, total: 2, attack: false, draw: true, queue };
-      state.pick = freshPick();
       state.last = null;
     });
   }
@@ -872,32 +857,21 @@
       state.last = { cell, flips };
       state.placing.left--;
       if (state.placing.left > 0 && emptyCount() > 0) {
-        state.pick = freshPick();
         return;
       }
       const queue = state.placing.queue || [];
       if (queue.length && emptyCount() > 0) {
         const [next, ...rest] = queue;
         state.placing = { team: next, left: 1, total: 1, attack: false, draw: true, queue: rest };
-        state.pick = freshPick();
         return;
       }
       const draw = state.placing.draw;
       state.placing = null;
-      state.pick = null;
       if (draw) return finishDraw();
       finishQuestion();
     });
   }
 
-  function togglePickTimer() {
-    const p = state.pick;
-    if (!p) return;
-    if (p.deadline) state.pick = { deadline: null, pausedLeft: Math.max(0, p.deadline - Date.now()) };
-    else state.pick = { deadline: Date.now() + p.pausedLeft, pausedLeft: null };
-    save();
-    render();
-  }
 
   function startGame() {
     commit(() => {
@@ -1005,7 +979,6 @@
     if (state.phase === 'place') {
       const t = state.placing.team;
       info.append(`${state.teams[t].name}（${COLORS[t].name}）あと${state.placing.left}枚`,
-        h('span', { id: 'pickSec' }),
         h('span', { class: 'rule' }, RULE_TEXT[legalInfo(state.board, t).kind]));
     } else if (ended) {
       const r = ranks();
@@ -1097,8 +1070,7 @@
       gb.append(h('button', { class: 'ghost', onclick: () => { if (confirm('ここでゲームを終了しますか？')) commit(() => endGame('司会判断で終了')); } }, 'ここで終了'));
     } else if (p === 'place') {
       const t = state.placing.team;
-      status.textContent = `${t + 1} ${state.teams[t].name}：チームが言ったマスを盤面でクリック（あと${state.placing.left}枚）。10秒過ぎると自動でランダムに置きます`;
-      gb.append(h('button', { onclick: togglePickTimer }, state.pick && state.pick.deadline ? '選択タイマーを止める' : '選択タイマーを再開'));
+      status.textContent = `${t + 1} ${state.teams[t].name}：チームが言ったマスを盤面でクリック（あと${state.placing.left}枚）`;
       const firstDraw = state.placing.draw && state.placing.left === state.placing.total;
       if (!state.placing.draw && state.placing.left === state.placing.total) {
         gb.append(h('button', { class: 'ng', onclick: cancelCorrect }, '正解を取り消す（押し間違い）'));
@@ -1275,16 +1247,6 @@
     });
   }
 
-  function updateTimers() {
-    const ps = $('pickSec');
-    if (ps && state.pick) {
-      const p = state.pick;
-      const l = p.deadline ? Math.max(0, p.deadline - Date.now()) : p.pausedLeft;
-      ps.textContent = `${Math.ceil(l / 1000)}秒${p.deadline ? '' : '（停止中）'}`;
-    }
-
-  }
-
   // カード抽選の表示。伏せた6枚を並べ、めくったカードだけ中身を見せる
   let drawShown = null; // 前回描いた各カードの状態（変わったカードだけ描き直し、めくれたときだけ演出する）
   function renderDraw() {
@@ -1341,7 +1303,6 @@
     renderDraw();
     renderTeams();
     if (VIEW === 'operator') renderOps();
-    updateTimers();
   }
 
   // ---- 操作 ----
@@ -1351,17 +1312,6 @@
       if (legalInfo(state.board, state.placing.team).cells.includes(i)) place(i);
     }
   }
-
-  function tick() {
-    updateTimers();
-    if (VIEW !== 'operator') return;
-    const p = state.pick;
-    if (state.phase === 'place' && p && p.deadline && Date.now() >= p.deadline) {
-      const legal = legalInfo(state.board, state.placing.team).cells;
-      if (legal.length) place(legal[Math.floor(Math.random() * legal.length)]);
-    }
-  }
-  setInterval(tick, 100);
 
   document.addEventListener('keydown', e => {
     if (VIEW !== 'operator' || (e.target.closest && e.target.closest('dialog'))) return;
