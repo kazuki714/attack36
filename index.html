@@ -48,8 +48,6 @@
   #pickInfo { flex: 1; min-width: 0; text-align: center; font-size: 3vh; overflow: hidden; text-overflow: ellipsis; }
   #pickInfo .rule { display: block; font-size: 2vh; font-weight: 600; color: var(--muted); }
   #pickSec { color: var(--accent); margin-left: 1vw; }
-  #mainTimer { font-variant-numeric: tabular-nums; color: var(--muted); }
-  #mainTimer.warn { color: #ff8a8a; }
 
   /* 盤面と得点 */
   main {
@@ -193,7 +191,6 @@
   #intro { display: none; min-height: 0; padding: 0 5vw calc(var(--u) * 3); flex-direction: column; align-items: center; justify-content: center; text-align: center; }
   body.intro main { display: none; }
   body.intro #intro { display: flex; }
-  body.intro #mainTimer { visibility: hidden; }
   body.title header { visibility: hidden; }
   .logo { display: flex; gap: calc(var(--u) * 1.2); margin-bottom: calc(var(--u) * 3); }
   .logo span { width: calc(var(--u) * 7); height: calc(var(--u) * 7); border-radius: calc(var(--u) * 1.2); animation: pop .5s ease-out backwards; }
@@ -369,16 +366,6 @@
   body.heisei #badge::before { content: "★"; margin-right: .3em; }
   body.heisei #badge::after { content: "★"; margin-left: .3em; }
 
-  /* タイマーは液晶デジタル */
-  body.heisei #mainTimer {
-    font-family: "Courier New", var(--msp);
-    color: #39ff14;
-    background: #001400;
-    border: .3vh inset #6f6f6f;
-    padding: .2vh 1.2vw;
-    text-shadow: 0 0 .8vh #39ff14;
-  }
-  body.heisei #mainTimer.warn { color: #ff3030; text-shadow: 0 0 .8vh #ff3030; animation: blink .6s steps(2) infinite; }
   body.heisei #pickInfo { color: #fff; text-shadow: .2vh .2vh 0 #e6007a, -.1vh -.1vh 0 #e6007a, .1vh -.1vh 0 #e6007a, -.1vh .1vh 0 #e6007a; }
   body.heisei #pickInfo::before { content: "☆彡 "; color: #ffee00; }
   body.heisei #pickInfo:empty::before { content: none; }
@@ -560,7 +547,6 @@
   <span id="qLabel"></span>
   <span id="badge"></span>
   <span id="pickInfo"></span>
-  <span id="mainTimer"></span>
 </header>
 <main>
   <div id="boardWrap">
@@ -596,7 +582,6 @@
     <div class="dlgBtns">
       <button value="save" class="primary" id="saveSettings">保存して閉じる</button>
       <button type="button" id="openScreen">観客用画面を開く</button>
-      <button type="button" id="resetMain">本編タイマーを20:00に戻す</button>
       <button type="button" id="resetGame" class="ng">ゲームを最初からやり直す</button>
     </div>
   </form>
@@ -618,7 +603,6 @@
   const CENTER = [12]; // 中央の13番
   const ATTACK_Q = 10;
   const MAX_Q = 10;
-  const MAIN_MS = 20 * 60 * 1000;
   const PICK_MS = 10 * 1000;
   const KEY = 'a25-state';
   const PHOTO_KEY = 'a25-photo';
@@ -648,7 +632,6 @@
       phase: 'title', // title | rules | answer | drawIntro | draw | place | ended | results
       placing: null,   // { team, left, total, attack }
       pick: null,      // { deadline, pausedLeft }
-      main: { running: false, left: MAIN_MS, at: null },
       last: null,      // { cell, flips }
       endReason: null,
     };
@@ -708,12 +691,7 @@
 
   function undo() {
     if (!undoStack.length) return;
-    const main = state.main; // 本編タイマーは戻さない
     state = JSON.parse(undoStack.pop());
-    state.main = main;
-    if ((state.phase === 'title' || state.phase === 'rules') && main.running) {
-      state.main = { running: false, left: mainLeft(), at: null };
-    }
     state.last = null;
     if (state.pick) state.pick = { deadline: null, pausedLeft: PICK_MS };
     save();
@@ -777,14 +755,9 @@
   // カード抽選は問題ではなく、drawSet の問題が終わったあとに入る（抽選中と、抽選で当たったチームの配置中）
   const isDraw = () => state.phase === 'drawIntro' || state.phase === 'draw' || (state.phase === 'place' && !!(state.placing && state.placing.draw));
   const freshPick = () => ({ deadline: Date.now() + PICK_MS, pausedLeft: null });
-  function mainLeft() {
-    const m = state.main;
-    return Math.max(0, m.running ? m.left - (Date.now() - m.at) : m.left);
-  }
 
   // ---- 進行 ----
   function endGame(reason) {
-    state.main = { running: false, left: mainLeft(), at: null };
     state.phase = 'ended';
     state.placing = null;
     state.pick = null;
@@ -805,7 +778,6 @@
       return;
     }
     if (state.q >= MAX_Q) return endGame(`${MAX_Q}問が終わりました`);
-    if (mainLeft() <= 0) return endGame('本編20分が経過しました');
     state.resting = state.wrong.slice();
     state.wrong = [];
     state.q++;
@@ -814,8 +786,8 @@
 
   function finishQuestion() {
     if (emptyCount() === 0) return endGame(`全${SIZE}マスが埋まりました`);
-    // 抽選する問題が終わったら、次の問題の前にカード抽選を入れる（最終問題のあとや本編20分経過後は入れない）
-    if (!state.rescue && state.drawSet.includes(state.q) && state.q < MAX_Q && mainLeft() > 0) {
+    // 抽選する問題が終わったら、次の問題の前にカード抽選を入れる（最終問題のあとは入れない）
+    if (!state.rescue && state.drawSet.includes(state.q) && state.q < MAX_Q) {
       state.placing = null;
       state.pick = null;
       state.drawDeck = [];
@@ -930,7 +902,6 @@
   function startGame() {
     commit(() => {
       state.phase = 'answer';
-      state.main = { running: true, left: mainLeft(), at: Date.now() };
     });
   }
 
@@ -938,14 +909,6 @@
     if (n < 0) return commit(() => { state.phase = 'title'; });
     if (n >= SLIDES.length) return startGame();
     commit(() => { state.phase = 'rules'; state.slide = n; });
-  }
-
-  function toggleMain() {
-    const m = state.main;
-    if (m.running) state.main = { running: false, left: mainLeft(), at: null };
-    else state.main = { running: true, left: m.left, at: Date.now() };
-    save();
-    render();
   }
 
   // ---- 描画 ----
@@ -1093,10 +1056,10 @@
     } else if (p === 'rules') {
       const last = state.slide === SLIDES.length - 1;
       status.textContent = last
-        ? '最後のスライドです。「本編スタート」で第1問へ進み、本編タイマー（20分）が動き出します'
+        ? '最後のスライドです。「本編スタート」で第1問へ進みます'
         : 'ルール説明中です。←→キーでも進められます';
       gb.append(h('button', { onclick: () => gotoSlide(state.slide - 1) }, '← 前へ'));
-      gb.append(h('button', { class: 'primary', onclick: () => gotoSlide(state.slide + 1) }, last ? '本編スタート（タイマー開始）' : '次へ →'));
+      gb.append(h('button', { class: 'primary', onclick: () => gotoSlide(state.slide + 1) }, last ? '本編スタート' : '次へ →'));
     } else if (p === 'drawIntro') {
       status.textContent = `第${state.q}問が終わりました。盤面を見せて、このあとカード抽選があることを紹介したら「カード抽選へ」`;
       gb.append(h('button', { class: 'primary', onclick: () => commit(() => { state.phase = 'draw'; }) }, 'カード抽選へ'));
@@ -1152,7 +1115,6 @@
 
     gb.append(h('span', { class: 'spacer' }));
     gb.append(h('button', { disabled: !undoStack.length, onclick: undo }, '1手戻す (⌘Z)'));
-    gb.append(h('button', { onclick: toggleMain }, state.main.running ? '本編タイマー 一時停止' : '本編タイマー スタート'));
     gb.append(h('button', { class: 'ghost', onclick: openSettings }, '設定'));
     gb.append(h('button', { class: 'ghost', onclick: () => document.body.classList.add('hideOps') }, 'パネルを隠す (H)'));
   }
@@ -1313,18 +1275,7 @@
     });
   }
 
-  function fmt(ms) {
-    const s = Math.ceil(ms / 1000);
-    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-  }
-
   function updateTimers() {
-    const left = mainLeft();
-    const mt = $('mainTimer');
-    const ended = isOver();
-    mt.textContent = !ended && left <= 0 ? '時間切れ（この問題で終了）' : fmt(left);
-    mt.classList.toggle('warn', left <= 60 * 1000);
-
     const ps = $('pickSec');
     if (ps && state.pick) {
       const p = state.pick;
@@ -1506,11 +1457,6 @@
 
   $('openScreen').addEventListener('click', () => {
     window.open(location.pathname + '?view=screen', 'a25screen', 'popup,width=1280,height=720');
-  });
-  $('resetMain').addEventListener('click', () => {
-    state.main = { running: false, left: MAIN_MS, at: null };
-    save();
-    render();
   });
   $('resetGame').addEventListener('click', () => {
     if (!confirm('盤面と得点をすべて消して最初からやり直します。よろしいですか？')) return;
